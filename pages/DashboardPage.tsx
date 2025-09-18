@@ -14,29 +14,45 @@ const StatCard: React.FC<{
     description: string;
     value?: string;
     buttonText: string;
-}> = ({ to, icon: Icon, title, description, value, buttonText }) => (
-    <div className="bg-white p-6 rounded-lg shadow-md flex flex-col justify-between transition-all hover:shadow-xl hover:scale-105">
-        <div>
-            <div className="flex items-start mb-4">
-                <div className="bg-gray-100 rounded-md p-3 mr-4">
-                    <Icon className="w-6 h-6 text-gray-600" />
+}> = ({ to, icon: Icon, title, description, value, buttonText }) => {
+    // Define button colors based on button text
+    const getButtonStyles = (text: string) => {
+        switch (text) {
+            case 'View All':
+                return 'bg-blue-600 text-white hover:bg-blue-700';
+            case 'Configure':
+                return 'bg-green-500 text-white hover:bg-green-600';
+            case 'Run Payroll':
+                return 'bg-orange-500 text-white hover:bg-orange-600';
+            default:
+                return 'bg-gray-800 text-white hover:bg-gray-900';
+        }
+    };
+
+    return (
+        <div className="bg-white p-6 rounded-lg shadow-md flex flex-col justify-between transition-all hover:shadow-xl hover:scale-105">
+            <div>
+                <div className="flex items-start mb-4">
+                    <div className="bg-gray-100 rounded-md p-3 mr-4">
+                        <Icon className="w-6 h-6 text-gray-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
+                      <p className="text-sm text-gray-500">{description}</p>
+                    </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
-                  <p className="text-sm text-gray-500">{description}</p>
-                </div>
+                
+                {value && <p className="text-4xl font-bold text-gray-900 my-4">{value}</p>}
             </div>
-            
-            {value && <p className="text-4xl font-bold text-gray-900 my-4">{value}</p>}
+            <Link 
+                to={to} 
+                className={`w-full mt-auto text-center px-4 py-2 rounded-md transition-colors ${getButtonStyles(buttonText)}`}
+            >
+                {buttonText}
+            </Link>
         </div>
-        <Link 
-            to={to} 
-            className="w-full mt-auto text-center bg-gray-800 text-white px-4 py-2 rounded-md hover:bg-gray-900 transition-colors"
-        >
-            {buttonText}
-        </Link>
-    </div>
-);
+    );
+};
 
 
 const DashboardPage: React.FC = () => {

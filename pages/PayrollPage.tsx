@@ -126,6 +126,135 @@ const PayrollPage: React.FC = () => {
       else alert("Could not load payslip data.")
   };
 
+  const handleViewOverallSummary = () => {
+    if (!payrollRecord) return;
+    
+    // Create a summary view
+    const summaryContent = generateSummaryHTML(payrollRecord);
+    const summaryWindow = window.open('', '_blank', 'width=800,height=600');
+    
+    if (summaryWindow) {
+      summaryWindow.document.write(`
+        <html>
+          <head>
+            <title>Payroll Summary - ${currentMonthLabel}</title>
+            <script src="https://cdn.tailwindcss.com"></script>
+          </head>
+          <body class="bg-gray-100 p-8">
+            ${summaryContent}
+          </body>
+        </html>
+      `);
+      summaryWindow.document.close();
+    }
+  };
+
+  const handleDownloadSummary = () => {
+    if (!payrollRecord) return;
+    
+    // Generate CSV content
+    const csvContent = generateCSVContent(payrollRecord);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `payroll-summary-${year}-${String(month).padStart(2, '0')}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+  const generateSummaryHTML = (record: PayrollRecord): string => {
+    const totalGross = record.entries.reduce((sum, entry) => sum + entry.grossSalary, 0);
+    const totalDeductions = record.entries.reduce((sum, entry) => sum + entry.deductions, 0);
+    const totalNet = record.entries.reduce((sum, entry) => sum + entry.netSalary, 0);
+    
+    return `
+      <div class="bg-white rounded-lg shadow-lg p-8 max-w-4xl mx-auto">
+        <div class="text-center mb-8">
+          <h1 class="text-3xl font-bold text-gray-800">Payroll Summary</h1>
+          <p class="text-lg text-gray-600">${currentMonthLabel}</p>
+          <p class="text-sm text-gray-500">Generated on ${new Date().toLocaleDateString()}</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div class="bg-blue-50 p-4 rounded-lg text-center">
+            <h3 class="text-sm font-medium text-blue-600">Total Employees</h3>
+            <p class="text-2xl font-bold text-blue-800">${record.entries.length}</p>
+          </div>
+          <div class="bg-green-50 p-4 rounded-lg text-center">
+            <h3 class="text-sm font-medium text-green-600">Total Gross</h3>
+            <p class="text-2xl font-bold text-green-800">$${totalGross.toLocaleString('en-US')}</p>
+          </div>
+          <div class="bg-red-50 p-4 rounded-lg text-center">
+            <h3 class="text-sm font-medium text-red-600">Total Deductions</h3>
+            <p class="text-2xl font-bold text-red-800">$${totalDeductions.toLocaleString('en-US')}</p>
+          </div>
+          <div class="bg-purple-50 p-4 rounded-lg text-center">
+            <h3 class="text-sm font-medium text-purple-600">Total Net Pay</h3>
+            <p class="text-2xl font-bold text-purple-800">$${totalNet.toLocaleString('en-US')}</p>
+          </div>
+        </div>
+        
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Gross Salary</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Deductions</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Net Salary</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+              ${record.entries.map(entry => `
+                <tr>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${entry.employeeName}</td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">$${entry.grossSalary.toLocaleString('en-US')}</td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">$${entry.deductions.toLocaleString('en-US')}</td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-gray-900">$${entry.netSalary.toLocaleString('en-US')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  };
+
+  const generateCSVContent = (record: PayrollRecord): string => {
+    const headers = ['Employee Name', 'Gross Salary', 'Deductions', 'Net Salary'];
+    const rows = record.entries.map(entry => [
+      entry.employeeName,
+      entry.grossSalary.toString(),
+      entry.deductions.toString(),
+      entry.netSalary.toString()
+    ]);
+    
+    const totalGross = record.entries.reduce((sum, entry) => sum + entry.grossSalary, 0);
+    const totalDeductions = record.entries.reduce((sum, entry) => sum + entry.deductions, 0);
+    const totalNet = record.entries.reduce((sum, entry) => sum + entry.netSalary, 0);
+    
+    const csvContent = [
+      `Payroll Summary - ${currentMonthLabel}`,
+      `Generated on: ${new Date().toLocaleDateString()}`,
+      '',
+      headers.join(','),
+      ...rows.map(row => row.join(',')),
+      '',
+      `Total Employees: ${record.entries.length}`,
+      `Total Gross: ${totalGross}`,
+      `Total Deductions: ${totalDeductions}`,
+      `Total Net Pay: ${totalNet}`
+    ].join('\n');
+    
+    return csvContent;
+  };
+
   const handleMonthChange = (increment: number) => {
         const newDate = new Date(year, month - 1 + increment);
         setYear(newDate.getFullYear());
@@ -205,6 +334,33 @@ const PayrollPage: React.FC = () => {
                         </div>
                     </div>
                 </div>
+                
+                {/* Overall Summary Actions - Show only when payroll is generated */}
+                {payrollRecord && payrollRecord.entries.length > 0 && (
+                    <div className="mt-6 pt-4 border-t border-gray-700">
+                        <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <div className="text-sm text-gray-300">
+                                <p>Total Employees: {payrollRecord.entries.length}</p>
+                                <p>Total Gross: ${payrollRecord.entries.reduce((sum, entry) => sum + entry.grossSalary, 0).toLocaleString('en-US')}</p>
+                                <p>Total Net: ${payrollRecord.entries.reduce((sum, entry) => sum + entry.netSalary, 0).toLocaleString('en-US')}</p>
+                            </div>
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => handleViewOverallSummary()}
+                                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-semibold"
+                                >
+                                    View Overall Summary
+                                </button>
+                                <button
+                                    onClick={() => handleDownloadSummary()}
+                                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-semibold"
+                                >
+                                    Download Summary
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
             {payslipData && <PayslipModal payslipData={payslipData} onClose={() => setPayslipData(null)} />}
         </div>

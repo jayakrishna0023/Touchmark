@@ -144,12 +144,18 @@ const EmployeeForm: React.FC<{
 
 const EmployeesPage: React.FC = () => {
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [filteredEmployees, setFilteredEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
   const [salarySetupEmployee, setSalarySetupEmployee] = useState<Employee | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 6;
   const navigate = useNavigate();
 
   const fetchEmployees = useCallback(async () => {
@@ -157,12 +163,40 @@ const EmployeesPage: React.FC = () => {
       setLoading(true);
       const data = await api.getEmployees();
       setEmployees(data);
+      setFilteredEmployees(data);
     } catch (err) {
       setError("Failed to fetch employees.");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // Filter employees based on search term and filters
+  useEffect(() => {
+    let filtered = employees;
+
+    // Search filter
+    if (searchTerm) {
+      filtered = filtered.filter(employee =>
+        employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        employee.employeeCode.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    // Department filter
+    if (departmentFilter) {
+      filtered = filtered.filter(employee => employee.department === departmentFilter);
+    }
+
+    // Status filter
+    if (statusFilter) {
+      filtered = filtered.filter(employee => employee.status === statusFilter);
+    }
+
+    setFilteredEmployees(filtered);
+    setCurrentPage(1); // Reset to first page when filters change
+  }, [employees, searchTerm, departmentFilter, statusFilter]);
 
   useEffect(() => {
     fetchEmployees();
@@ -203,6 +237,20 @@ const EmployeesPage: React.FC = () => {
     fetchEmployees(); // Refresh employee list to show updated salary config
   };
 
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentEmployees = filteredEmployees.slice(startIndex, endIndex);
+
+  const handlePreviousPage = () => {
+    setCurrentPage(prev => Math.max(prev - 1, 1));
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage(prev => Math.min(prev + 1, totalPages));
+  };
+
   if (loading) return <div>Loading employees...</div>;
   if (error) return <div className="text-red-500">{error}</div>;
 
@@ -217,10 +265,82 @@ const EmployeesPage: React.FC = () => {
         </button>
         <div className="space-y-6">
           <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-semibold text-gray-800">Employees List</h2>
+            <div>
+              <h2 className="text-2xl font-semibold text-gray-800">Employees List</h2>
+              {employees.length > 0 && (
+                <p className="text-sm text-gray-600 mt-1">
+                  Total: {employees.length} employees
+                </p>
+              )}
+            </div>
             <button onClick={handleAdd} className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
                 Add Employee
             </button>
+          </div>
+          
+          {/* Search and Filter Controls */}
+          <div className="bg-white p-4 rounded-lg shadow-sm border">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Search</label>
+                <input
+                  type="text"
+                  placeholder="Search by name, email, or code..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                <select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">All Departments</option>
+                  <option value="HR">HR</option>
+                  <option value="IT">IT</option>
+                  <option value="Finance">Finance</option>
+                  <option value="Marketing">Marketing</option>
+                  <option value="Sales">Sales</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+            {(searchTerm || departmentFilter || statusFilter) && (
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-sm text-gray-600">
+                  Found {filteredEmployees.length} of {employees.length} employees
+                  {filteredEmployees.length > itemsPerPage && (
+                    <span className="ml-2 text-gray-500">
+                      (showing {itemsPerPage} per page)
+                    </span>
+                  )}
+                </span>
+                <button
+                  onClick={() => {
+                    setSearchTerm('');
+                    setDepartmentFilter('');
+                    setStatusFilter('');
+                  }}
+                  className="text-sm text-blue-600 hover:text-blue-800"
+                >
+                  Clear all filters
+                </button>
+              </div>
+            )}
           </div>
           <div className="bg-white shadow-md rounded-lg overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
@@ -232,32 +352,117 @@ const EmployeesPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {employees.map(employee => (
-                  <tr key={employee.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{employee.employeeCode}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.name}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.email}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.phone}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                        {employee.department}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.dateOfJoining}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${employee.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                        {employee.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
-                      <button onClick={() => handleEdit(employee)} className="text-blue-600 hover:text-blue-900"><EditIcon /></button>
-                      <button onClick={() => handleDelete(employee.id)} className="text-red-600 hover:text-red-900"><TrashIcon /></button>
+                {currentEmployees.length > 0 ? (
+                  currentEmployees.map(employee => (
+                    <tr key={employee.id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{employee.employeeCode}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.name}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.email}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.phone}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                          {employee.department}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{employee.dateOfJoining}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${employee.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          {employee.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                        <button onClick={() => handleEdit(employee)} className="text-blue-600 hover:text-blue-900"><EditIcon /></button>
+                        <button onClick={() => handleDelete(employee.id)} className="text-red-600 hover:text-red-900"><TrashIcon /></button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
+                      {filteredEmployees.length === 0 ? (
+                        searchTerm || departmentFilter || statusFilter ? 
+                          "No employees match your search criteria." :
+                          "No employees found. Add your first employee to get started."
+                      ) : (
+                        "No employees on this page."
+                      )}
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
+          
+          {/* Pagination Controls */}
+          {filteredEmployees.length > itemsPerPage && (
+            <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+              <div className="flex-1 flex justify-between sm:hidden">
+                <button
+                  onClick={handlePreviousPage}
+                  disabled={currentPage === 1}
+                  className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={handleNextPage}
+                  disabled={currentPage === totalPages}
+                  className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              </div>
+              <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm text-gray-700">
+                    Showing <span className="font-medium">{startIndex + 1}</span> to{' '}
+                    <span className="font-medium">{Math.min(endIndex, filteredEmployees.length)}</span> of{' '}
+                    <span className="font-medium">{filteredEmployees.length}</span> results
+                  </p>
+                </div>
+                <div>
+                  <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
+                    <button
+                      onClick={handlePreviousPage}
+                      disabled={currentPage === 1}
+                      className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span className="sr-only">Previous</span>
+                      <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                    
+                    {/* Page numbers */}
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNumber => (
+                      <button
+                        key={pageNumber}
+                        onClick={() => setCurrentPage(pageNumber)}
+                        className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                          pageNumber === currentPage
+                            ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                        }`}
+                      >
+                        {pageNumber}
+                      </button>
+                    ))}
+                    
+                    <button
+                      onClick={handleNextPage}
+                      disabled={currentPage === totalPages}
+                      className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span className="sr-only">Next</span>
+                      <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                  </nav>
+                </div>
+              </div>
+            </div>
+          )}
           {isModalOpen && <EmployeeForm employee={selectedEmployee} onClose={() => setIsModalOpen(false)} onSave={fetchEmployees} onSalarySetup={handleSalarySetup} existingCodes={employees.map(e => e.employeeCode)}/>}
           {isSalaryModalOpen && salarySetupEmployee && (
             <SalarySetupModal 

@@ -20,19 +20,27 @@ router.post('/run', authenticateToken, async (req: AuthenticatedRequest, res) =>
     try {
       await connection.beginTransaction();
       
-      // Check if payroll for this month already exists
+      // Check if payroll for this month already exists and delete it to allow regeneration
       const [existing] = await connection.execute(
         'SELECT id FROM payroll_records WHERE month = ?',
         [monthStr]
       );
       
       if ((existing as any[]).length > 0) {
-        await connection.rollback();
-        connection.release();
-        return res.status(409).json({ error: `Payroll for ${monthStr} has already been run` });
+        const existingRecord = (existing as any[])[0];
+        // Delete existing payroll entries first
+        await connection.execute(
+          'DELETE FROM payroll_entries WHERE payroll_record_id = ?',
+          [existingRecord.id]
+        );
+        // Delete existing payroll record
+        await connection.execute(
+          'DELETE FROM payroll_records WHERE id = ?',
+          [existingRecord.id]
+        );
       }
       
-      // Get active employees with salary configs
+      // Get active employees with salary configs (excluding soft-deleted)
       const [employees] = await connection.execute(`
         SELECT 
           e.id,
@@ -44,7 +52,7 @@ router.post('/run', authenticateToken, async (req: AuthenticatedRequest, res) =>
           sc.tax_percentage
         FROM employees e
         INNER JOIN salary_configs sc ON e.id = sc.employee_id
-        WHERE e.status = 'active'
+        WHERE e.status = 'active' AND e.deleted_at IS NULL
       `);
       
       const activeEmployees = employees as any[];

@@ -20,6 +20,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         sc.tax_percentage
       FROM employees e
       LEFT JOIN salary_configs sc ON e.id = sc.employee_id
+      WHERE e.deleted_at IS NULL
       ORDER BY e.created_at DESC
     `);
     
@@ -67,7 +68,7 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
         sc.tax_percentage
       FROM employees e
       LEFT JOIN salary_configs sc ON e.id = sc.employee_id
-      WHERE e.id = ?
+      WHERE e.id = ? AND e.deleted_at IS NULL
     `, [id]);
     
     connection.release();
@@ -243,21 +244,33 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
   }
 });
 
-// Delete employee
+// Delete employee (soft delete)
 router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const connection = await pool.getConnection();
     
+    // Check if employee exists and is not already deleted
+    const [existing] = await connection.execute(
+      'SELECT id FROM employees WHERE id = ? AND deleted_at IS NULL',
+      [id]
+    );
+    
+    if ((existing as any[]).length === 0) {
+      connection.release();
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    
+    // Soft delete by setting deleted_at timestamp
     const [result] = await connection.execute(
-      'DELETE FROM employees WHERE id = ?',
+      'UPDATE employees SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?',
       [id]
     );
     
     connection.release();
     
-    const deleteResult = result as any;
-    if (deleteResult.affectedRows === 0) {
+    const updateResult = result as any;
+    if (updateResult.affectedRows === 0) {
       return res.status(404).json({ error: 'Employee not found' });
     }
     
@@ -276,7 +289,7 @@ router.get('/stats/dashboard', authenticateToken, async (req: AuthenticatedReque
     
     // Get employee counts
     const [employeeCounts] = await connection.execute(
-      'SELECT COUNT(*) as total, SUM(CASE WHEN status = "active" THEN 1 ELSE 0 END) as active FROM employees'
+      'SELECT COUNT(*) as total, SUM(CASE WHEN status = "active" THEN 1 ELSE 0 END) as active FROM employees WHERE deleted_at IS NULL'
     );
     
     // Get latest payroll info

@@ -59,10 +59,8 @@ const SalarySetupForm: React.FC<{
     
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
-        // Allow only numbers and a single decimal point for text input
-        if (value === '' || /^\d*\.?\d*$/.test(value)) {
-            setFormData(prev => ({ ...prev, [name]: value }));
-        }
+        // Allow empty string or valid numbers (including decimals)
+        setFormData(prev => ({ ...prev, [name]: value }));
     };
 
     const FormInputRow: React.FC<{ name: keyof typeof formData, label: string }> = ({ name, label }) => (
@@ -70,8 +68,9 @@ const SalarySetupForm: React.FC<{
           <label htmlFor={name} className="block text-md font-medium text-gray-600 sm:w-1/3">{label}</label>
           <div className="mt-1 sm:mt-0 sm:w-2/3">
             <input
-                type="text"
-                inputMode="decimal"
+                type="number"
+                step="0.01"
+                min="0"
                 id={name}
                 name={name}
                 value={formData[name]}
@@ -115,9 +114,13 @@ const SalarySetupForm: React.FC<{
 
 const SalarySetupPage: React.FC = () => {
     const [employees, setEmployees] = useState<Employee[]>([]);
+    const [filteredEmployees, setFilteredEmployees] = useState<Employee[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [departmentFilter, setDepartmentFilter] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
     const navigate = useNavigate();
 
     const fetchEmployees = useCallback(async () => {
@@ -125,12 +128,39 @@ const SalarySetupPage: React.FC = () => {
             setLoading(true);
             const data = await api.getEmployees();
             setEmployees(data);
+            setFilteredEmployees(data);
         } catch (err) {
             setError("Failed to fetch employee data.");
         } finally {
             setLoading(false);
         }
     }, []);
+
+    // Filter employees based on search term and filters
+    useEffect(() => {
+        let filtered = employees;
+
+        // Search filter
+        if (searchTerm) {
+            filtered = filtered.filter(employee =>
+                employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                employee.employeeCode.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+        }
+
+        // Department filter
+        if (departmentFilter) {
+            filtered = filtered.filter(employee => employee.department === departmentFilter);
+        }
+
+        // Status filter
+        if (statusFilter) {
+            filtered = filtered.filter(employee => employee.status === statusFilter);
+        }
+
+        setFilteredEmployees(filtered);
+    }, [employees, searchTerm, departmentFilter, statusFilter]);
 
     useEffect(() => {
         fetchEmployees();
@@ -154,6 +184,66 @@ const SalarySetupPage: React.FC = () => {
         </button>
         <div className="space-y-6">
             <h2 className="text-2xl font-semibold text-gray-800">Salary Setup Overview</h2>
+            
+            {/* Search and Filter Controls */}
+            <div className="bg-white p-4 rounded-lg shadow-sm border">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Search</label>
+                        <input
+                            type="text"
+                            placeholder="Search by name, email, or code..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                        <select
+                            value={departmentFilter}
+                            onChange={(e) => setDepartmentFilter(e.target.value)}
+                            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
+                        >
+                            <option value="">All Departments</option>
+                            <option value="HR">HR</option>
+                            <option value="IT">IT</option>
+                            <option value="Finance">Finance</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="Sales">Sales</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <select
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
+                        >
+                            <option value="">All Status</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+                {(searchTerm || departmentFilter || statusFilter) && (
+                    <div className="mt-3 flex items-center justify-between">
+                        <span className="text-sm text-gray-600">
+                            Showing {filteredEmployees.length} of {employees.length} employees
+                        </span>
+                        <button
+                            onClick={() => {
+                                setSearchTerm('');
+                                setDepartmentFilter('');
+                                setStatusFilter('');
+                            }}
+                            className="text-sm text-gray-600 hover:text-gray-800"
+                        >
+                            Clear all filters
+                        </button>
+                    </div>
+                )}
+            </div>
              <div className="bg-white shadow-md rounded-lg overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
@@ -164,7 +254,7 @@ const SalarySetupPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {employees.map(employee => (
+                    {filteredEmployees.map(employee => (
                       <tr key={employee.id}>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{employee.name}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${employee.salaryConfig?.basic.toLocaleString() || 'N/A'}</td>

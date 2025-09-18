@@ -49,6 +49,7 @@ export async function initializeDatabase() {
         date_of_joining DATE NOT NULL,
         status ENUM('active', 'inactive') DEFAULT 'active',
         department ENUM('HR', 'IT', 'Finance', 'Marketing', 'Sales') DEFAULT 'HR',
+        deleted_at TIMESTAMP NULL DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )
@@ -77,8 +78,7 @@ export async function initializeDatabase() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         month VARCHAR(7) NOT NULL,
         generated_on TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_month (month)
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
     
