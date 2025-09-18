@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TouchMark Debug</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="min-h-screen flex items-center justify-center">
+        <div class="max-w-md w-full space-y-8">
+            <div class="text-center">
+                <h2 class="text-3xl font-extrabold text-gray-900">TouchMark Debug</h2>
+                <p class="mt-2 text-sm text-gray-600">Testing connectivity</p>
+            </div>
+            <div id="status" class="p-4 rounded-md bg-yellow-50 border border-yellow-200">
+                <p class="text-yellow-800">Testing backend connection...</p>
+            </div>
+            <div id="results" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <script>
+        const statusDiv = document.getElementById('status');
+        const resultsDiv = document.getElementById('results');
+
+        async function testBackend() {
+            try {
+                // Test health endpoint
+                statusDiv.innerHTML = '<p class="text-blue-800">Testing health endpoint...</p>';
+                const healthResponse = await fetch('http://localhost:3001/health');
+                
+                if (healthResponse.ok) {
+                    const healthData = await healthResponse.text();
+                    resultsDiv.innerHTML += `<div class="p-2 bg-green-50 border border-green-200 rounded text-green-800">✅ Health check: ${healthData}</div>`;
+                } else {
+                    throw new Error('Health check failed');
+                }
+
+                // Test auth endpoint
+                statusDiv.innerHTML = '<p class="text-blue-800">Testing auth endpoint...</p>';
+                const authResponse = await fetch('http://localhost:3001/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        username: 'admin',
+                        password: 'admin123'
+                    })
+                });
+
+                if (authResponse.ok) {
+                    const authData = await authResponse.json();
+                    resultsDiv.innerHTML += `<div class="p-2 bg-green-50 border border-green-200 rounded text-green-800">✅ Auth test successful</div>`;
+                    
+                    // Test employees endpoint
+                    statusDiv.innerHTML = '<p class="text-blue-800">Testing employees endpoint...</p>';
+                    const employeesResponse = await fetch('http://localhost:3001/api/employees', {
+                        headers: {
+                            'Authorization': `Bearer ${authData.token}`
+                        }
+                    });
+
+                    if (employeesResponse.ok) {
+                        const employeesData = await employeesResponse.json();
+                        resultsDiv.innerHTML += `<div class="p-2 bg-green-50 border border-green-200 rounded text-green-800">✅ Employees: ${employeesData.length} found</div>`;
+                    } else {
+                        throw new Error('Employees endpoint failed');
+                    }
+                } else {
+                    throw new Error('Auth failed');
+                }
+
+                statusDiv.innerHTML = '<p class="text-green-800">✅ All tests passed! Backend is working correctly.</p>';
+
+            } catch (error) {
+                statusDiv.innerHTML = `<p class="text-red-800">❌ Error: ${error.message}</p>`;
+                resultsDiv.innerHTML += `<div class="p-2 bg-red-50 border border-red-200 rounded text-red-800">❌ Backend connection failed: ${error.message}</div>`;
+            }
+        }
+
+        // Run tests when page loads
+        testBackend();
+    </script>
+</body>
+</html>

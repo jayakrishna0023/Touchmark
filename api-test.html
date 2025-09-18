@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Test</title>
+</head>
+<body>
+    <h1>TouchMark API Test</h1>
+    <div id="status">Testing...</div>
+    <div id="result"></div>
+    
+    <script>
+        async function testAPI() {
+            const statusDiv = document.getElementById('status');
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                // Test health endpoint
+                statusDiv.innerHTML = 'Testing health endpoint...';
+                const healthResponse = await fetch('http://localhost:3001/api/health');
+                const healthData = await healthResponse.json();
+                console.log('Health check:', healthData);
+                
+                // Test login
+                statusDiv.innerHTML = 'Testing login...';
+                const loginResponse = await fetch('http://localhost:3001/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: 'admin@zenith.com', password: 'password123' })
+                });
+                const loginData = await loginResponse.json();
+                console.log('Login response:', loginData);
+                
+                if (loginData.success) {
+                    // Test dashboard stats
+                    statusDiv.innerHTML = 'Testing dashboard stats...';
+                    const statsResponse = await fetch('http://localhost:3001/api/employees/stats/dashboard', {
+                        headers: { 'Authorization': `Bearer ${loginData.token}` }
+                    });
+                    const statsData = await statsResponse.json();
+                    console.log('Dashboard stats:', statsData);
+                    
+                    statusDiv.innerHTML = 'All tests passed!';
+                    resultDiv.innerHTML = `
+                        <h2>API Test Results:</h2>
+                        <p><strong>Health:</strong> ${healthData.status}</p>
+                        <p><strong>Login:</strong> ${loginData.success ? 'Success' : 'Failed'}</p>
+                        <p><strong>Active Employees:</strong> ${statsData.activeEmployeeCount}</p>
+                        <p><strong>Total Employees:</strong> ${statsData.employeeCount}</p>
+                    `;
+                } else {
+                    throw new Error('Login failed');
+                }
+                
+            } catch (error) {
+                console.error('API test error:', error);
+                statusDiv.innerHTML = 'Test failed: ' + error.message;
+                resultDiv.innerHTML = '<p style="color: red;">Error: ' + error.message + '</p>';
+            }
+        }
+        
+        // Run test when page loads
+        testAPI();
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "name": "Payroll Management",
+  "description": "A minimal, production-lean MVP for a comprehensive Payroll Management Application, designed for a single admin role with critical payroll and employee management functionalities.",
+  "requestFramePermissions": []
+}
